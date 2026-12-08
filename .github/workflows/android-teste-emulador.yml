@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/android-startup-crash
     paths:
       - 'mobile/**'
       - '.github/workflows/android-teste-emulador.yml'
@@ -58,7 +59,7 @@ jobs:
             gradle-android-x86_64-
 
       - name: Instalar dependências do app mobile
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Verificar tipos TypeScript
         run: npm run typecheck
@@ -69,6 +70,7 @@ jobs:
           EXPO_PUBLIC_API_URL: https://163-176-128-108.sslip.io
         run: |
           npx expo prebuild --platform android --clean
+          for m in expo-asset expo-file-system expo-font expo-keep-awake; do npx expo-modules-autolinking resolve -p android | grep -q "$m" || { echo "Modulo nativo ausente: $m"; exit 1; }; done
           sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=x86_64/' android/gradle.properties
           grep -q '^reactNativeArchitectures=' android/gradle.properties || echo 'reactNativeArchitectures=x86_64' >> android/gradle.properties
 
@@ -98,19 +100,19 @@ jobs:
             adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
             adb logcat -c
             adb shell monkey -p br.com.hubdeplataformas.app -c android.intent.category.LAUNCHER 1
-            sleep 30
+            sleep 60
             adb logcat -d -v threadtime > logcat.txt || true
             adb logcat -d -b crash > crash.txt || true
             adb shell pidof br.com.hubdeplataformas.app > status.txt || echo 'APP NAO ESTA RODANDO (fechou)' > status.txt
             adb exec-out screencap -p > tela.png || true
 
-      - name: Publicar logs e captura no Release teste-logcat
+      - name: Publicar logs e captura no Release teste-logcat-fix
         if: always()
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view teste-logcat >/dev/null 2>&1 || gh release create teste-logcat --target "${{ github.ref_name }}" --prerelease --title 'Teste emulador - logcat' --notes 'Log do teste em emulador'
+          gh release view teste-logcat-fix >/dev/null 2>&1 || gh release create teste-logcat-fix --target "${{ github.ref_name }}" --prerelease --title 'Teste emulador - logcat (fix)' --notes 'Log do teste em emulador após correção de módulos nativos'
           FILES=()
           for f in logcat.txt crash.txt status.txt tela.png; do
             if [ -f "$f" ]; then
@@ -121,4 +123,4 @@ jobs:
             echo "Nenhum arquivo de log foi gerado antes da falha." > status.txt
             FILES=("status.txt")
           fi
-          gh release upload teste-logcat "${FILES[@]}" --clobber
+          gh release upload teste-logcat-fix "${FILES[@]}" --clobber
