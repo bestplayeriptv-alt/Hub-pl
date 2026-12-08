@@ -1,0 +1,102 @@
+name: Gerar APK Android (HUB DE PLATAFORMAS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'URL do servidor (ex: https://seu-servidor.sslip.io). Vazio usa a variável EXPO_PUBLIC_API_URL.'
+        required: false
+        default: ''
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Compilar APK Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('mobile/package.json', 'mobile/app.config.ts') }}
+          restore-keys: |
+            gradle-android-
+
+      - name: Instalar dependências do app mobile
+        run: npm install
+
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+
+      - name: Gerar projeto nativo Android (Expo Prebuild)
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.EXPO_PUBLIC_API_URL || '' }}
+        run: npx expo prebuild --platform android --clean
+
+      - name: Compilar APK Release (Hermes embutido)
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.EXPO_PUBLIC_API_URL || '' }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --max-workers=2
+
+      - name: Preparar arquivo APK
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK_PATH"
+          cp "$APK_PATH" "${{ github.workspace }}/hub-de-plataformas.apk"
+          ls -lh "${{ github.workspace }}/hub-de-plataformas.apk"
+
+      - name: Anexar APK como artefato da execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: hub-de-plataformas-apk
+          path: hub-de-plataformas.apk
+          retention-days: 30
+
+      - name: Publicar APK direto em Releases (download sem ZIP no celular)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release upload apk-latest hub-de-plataformas.apk --clobber
+          else
+            gh release create apk-latest hub-de-plataformas.apk \
+              --target "${{ github.ref_name }}" \
+              --title "HUB DE PLATAFORMAS - APK Android" \
+              --notes "APK compilado automaticamente pelo GitHub Actions. Baixe o arquivo hub-de-plataformas.apk abaixo para instalar no Android." \
+              --prerelease
+          fi

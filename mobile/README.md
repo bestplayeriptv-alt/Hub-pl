@@ -39,6 +39,16 @@ Aplicativo mobile para Android (e compatível com iOS) construído com **Expo SD
 
 ---
 
+## Como gerar e baixar o APK direto pelo GitHub (sem PC)
+
+O repositório já inclui o workflow `.github/workflows/android-apk.yml`, que compila o APK Android completo (`app-release.apk` com Hermes embutido) nos servidores gratuitos do GitHub Actions:
+
+1. No repositório do GitHub (Settings -> Secrets and variables -> Actions -> **Variables**), crie opcionalmente a variável `EXPO_PUBLIC_API_URL` com a URL do seu servidor (ex.: `https://seu-servidor.sslip.io`).
+2. Também é possível informar a URL na hora de rodar: abra a aba **Actions** -> **Gerar APK Android (HUB DE PLATAFORMAS)** -> **Run workflow**, preencha `api_url` se quiser e clique em **Run workflow**.
+3. Ao finalizar (cerca de 5 a 10 minutos), você pode baixar o arquivo **`hub-de-plataformas.apk`** diretamente em **Releases** (sem precisar extrair ZIP no celular) ou nos **Artifacts** da execução em **Actions**.
+
+---
+
 ## Como apontar para o domínio de produção e gerar APK / AAB Android (EAS Build)
 
 O arquivo `mobile/eas.json` já inclui perfis configurados para APK interno (`preview`) e App Bundle de loja (`production`).

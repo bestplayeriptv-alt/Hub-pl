@@ -12,4 +12,6 @@ data/
 *.sqlite-shm
 mobile/node_modules/
 mobile/.expo/
-
+mobile/android/
+mobile/ios/
+*.apk
