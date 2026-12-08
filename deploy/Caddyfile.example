@@ -1,0 +1,25 @@
+hub.seudominio.com.br {
+    encode gzip zstd
+
+    request_body {
+        max_size 2MB
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    log {
+        output file /var/log/caddy/hub-access.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 336h
+        }
+    }
+
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "HUB DE PLATAFORMAS",
+  "description": "Central minimalista para organizar, sincronizar e acessar plataformas web com segurança.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

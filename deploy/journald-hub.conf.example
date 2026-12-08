@@ -1,0 +1,9 @@
+# Copiar para /etc/systemd/journald.conf.d/hub-de-plataformas.conf
+# e reiniciar com: sudo systemctl restart systemd-journald
+
+[Journal]
+SystemMaxUse=150M
+SystemKeepFree=500M
+MaxFileSec=7day
+MaxRetentionSec=14day
+Compress=yes
