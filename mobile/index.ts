@@ -14,6 +14,33 @@ interface BootErrorState {
   stack?: string;
 }
 
+let earlyBootError: BootErrorState | null = null;
+let onLateBootError: ((err: BootErrorState) => void) | null = null;
+
+try {
+  const globalErrorUtils = (globalThis as {
+    ErrorUtils?: {
+      getGlobalHandler?: () => ((err: Error, isFatal?: boolean) => void) | undefined;
+      setGlobalHandler?: (fn: (err: Error, isFatal?: boolean) => void) => void;
+    };
+  }).ErrorUtils;
+
+  const originalHandler = globalErrorUtils?.getGlobalHandler?.();
+  globalErrorUtils?.setGlobalHandler?.((err: Error, isFatal?: boolean) => {
+    const captured: BootErrorState = {
+      message: `${isFatal ? '[Fatal JS] ' : '[JS] '}${err?.message || 'Falha inesperada'}`,
+      stack: err?.stack,
+    };
+    earlyBootError = captured;
+    onLateBootError?.(captured);
+    if (!isFatal && originalHandler) {
+      originalHandler(err, isFatal);
+    }
+  });
+} catch {
+  // ignora caso ErrorUtils não esteja disponível no ambiente
+}
+
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { error: BootErrorState | null }
@@ -74,26 +101,10 @@ function FatalScreen({
 
 function SafeBootstrap() {
   const [LoadedApp, setLoadedApp] = useState<React.ComponentType | null>(null);
-  const [bootError, setBootError] = useState<BootErrorState | null>(null);
+  const [bootError, setBootError] = useState<BootErrorState | null>(earlyBootError);
 
   useEffect(() => {
-    const errorUtils = (globalThis as {
-      ErrorUtils?: {
-        getGlobalHandler?: () => ((err: Error, isFatal?: boolean) => void) | undefined;
-        setGlobalHandler?: (fn: (err: Error, isFatal?: boolean) => void) => void;
-      };
-    }).ErrorUtils;
-
-    const prevHandler = errorUtils?.getGlobalHandler?.();
-    errorUtils?.setGlobalHandler?.((err: Error, isFatal?: boolean) => {
-      setBootError({
-        message: `${isFatal ? '[Fatal JS] ' : '[JS] '}${err?.message || 'Falha inesperada'}`,
-        stack: err?.stack,
-      });
-      if (!isFatal && prevHandler) {
-        prevHandler(err, isFatal);
-      }
-    });
+    onLateBootError = (captured) => setBootError(captured);
 
     try {
       // Import tardio garante que o componente raiz registre antes de avaliar módulos pesados
@@ -110,6 +121,10 @@ function SafeBootstrap() {
         stack: e.stack,
       });
     }
+
+    return () => {
+      onLateBootError = null;
+    };
   }, []);
 
   if (bootError) {
