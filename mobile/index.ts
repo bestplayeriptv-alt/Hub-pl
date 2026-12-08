@@ -1,6 +1,13 @@
 import { registerRootComponent } from 'expo';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 interface BootErrorState {
   message: string;
@@ -24,13 +31,11 @@ class RootErrorBoundary extends React.Component<
 
   render() {
     if (this.state.error) {
-      return (
-        <FatalScreen
-          title="Erro ao renderizar interface"
-          error={this.state.error}
-          onRetry={() => this.setState({ error: null })}
-        />
-      );
+      return React.createElement(FatalScreen, {
+        title: 'Erro ao renderizar interface',
+        error: this.state.error,
+        onRetry: () => this.setState({ error: null }),
+      });
     }
     return this.props.children;
   }
@@ -45,21 +50,25 @@ function FatalScreen({
   error: BootErrorState;
   onRetry?: () => void;
 }) {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.message}>{error.message}</Text>
-      {error.stack ? (
-        <ScrollView style={styles.stackBox}>
-          <Text style={styles.stackText}>{error.stack}</Text>
-        </ScrollView>
-      ) : null}
-      {onRetry ? (
-        <TouchableOpacity onPress={onRetry} style={styles.btn}>
-          <Text style={styles.btnText}>Tentar novamente</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
+  return React.createElement(
+    View,
+    { style: styles.container },
+    React.createElement(Text, { style: styles.title }, title),
+    React.createElement(Text, { style: styles.message }, error.message),
+    error.stack
+      ? React.createElement(
+          ScrollView,
+          { style: styles.stackBox },
+          React.createElement(Text, { style: styles.stackText }, error.stack)
+        )
+      : null,
+    onRetry
+      ? React.createElement(
+          TouchableOpacity,
+          { onPress: onRetry, style: styles.btn },
+          React.createElement(Text, { style: styles.btnText }, 'Tentar novamente')
+        )
+      : null
   );
 }
 
@@ -104,39 +113,33 @@ function SafeBootstrap() {
   }, []);
 
   if (bootError) {
-    return (
-      <FatalScreen
-        title="Falha na inicialização JS"
-        error={bootError}
-        onRetry={() => {
-          setBootError(null);
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
-            const mod = require('./App') as { default?: React.ComponentType };
-            if (mod?.default) setLoadedApp(() => mod.default!);
-          } catch (err) {
-            const e = err instanceof Error ? err : new Error(String(err));
-            setBootError({ message: e.message, stack: e.stack });
-          }
-        }}
-      />
-    );
+    return React.createElement(FatalScreen, {
+      title: 'Falha na inicialização JS',
+      error: bootError,
+      onRetry: () => {
+        setBootError(null);
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          const mod = require('./App') as { default?: React.ComponentType };
+          if (mod?.default) setLoadedApp(() => mod.default!);
+        } catch (err) {
+          const e = err instanceof Error ? err : new Error(String(err));
+          setBootError({ message: e.message, stack: e.stack });
+        }
+      },
+    });
   }
 
   if (!LoadedApp) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator color="#FFFFFF" size="large" />
-        <Text style={styles.loadingText}>Iniciando Hub de Plataformas...</Text>
-      </View>
+    return React.createElement(
+      View,
+      { style: styles.loading },
+      React.createElement(ActivityIndicator, { color: '#FFFFFF', size: 'large' }),
+      React.createElement(Text, { style: styles.loadingText }, 'Iniciando Hub de Plataformas...')
     );
   }
 
-  return (
-    <RootErrorBoundary>
-      <LoadedApp />
-    </RootErrorBoundary>
-  );
+  return React.createElement(RootErrorBoundary, null, React.createElement(LoadedApp, null));
 }
 
 const styles = StyleSheet.create({
